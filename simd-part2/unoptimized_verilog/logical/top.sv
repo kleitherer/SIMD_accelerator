@@ -1,5 +1,5 @@
 `include "defines.sv"
-
+// each pe sliced across matrix, output word
 module top(
 
     // Clock and Reset Inputs
