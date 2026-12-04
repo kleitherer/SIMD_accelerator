@@ -24,7 +24,10 @@ Wire Load Model Mode: top
                                                 // every bit below it         - delay comes from this carry propogation + scales w/ width
                                                 // get_lane, set_lane, saturate and round_ties_even all work w/ 64 bit widths 
 
-  Path Type: max
+                                                // what is in critical path? carry chains (probs from adder/comparator bc of accumulate add or saturate compare)
+                                                // there are not many xnors, multipler would have lots of those
+                                                // i suspect it is the accumulate and saturate parts of MAC
+ Path Type: max
 
   Des/Clust/Port     Wire Load Model       Library
   ------------------------------------------------
