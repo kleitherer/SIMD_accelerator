@@ -27,6 +27,7 @@ Wire Load Model Mode: top
                                                 // what is in critical path? carry chains (probs from adder/comparator bc of accumulate add or saturate compare)
                                                 // there are not many xnors, multipler would have lots of those
                                                 // i suspect it is the accumulate and saturate parts of MAC
+                                                // or RND
  Path Type: max
 
   Des/Clust/Port     Wire Load Model       Library
