@@ -1,4 +1,8 @@
+
 `include "defines.sv"
+
+// dataflow strategy = output stationary because running sum of each PE lane is held in (local)accumulator 
+// it is only written out after wholc computatio finished
 
 module processing_element(
 
