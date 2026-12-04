@@ -97,7 +97,7 @@ task loadaddr;
     if (cen)
     begin
       assign word = load_data;
-      data[i] = word;
+      data[load_addr] = word;
     end
   end
 endtask

@@ -1,4 +1,4 @@
-.PHONY: int8_test int16_test int32_test debug clean
+.PHONY: int8_test int16_test int32_test instruction_test test debug clean
 
 # Default Variables
 TB_NAME:=top
@@ -30,6 +30,7 @@ MEM1_CONFIG=mem1.bits
 
 
 int8_test:
+	rm -f $(OUTPUT_FILE) out.bits
 
 	@# Compiling Software
 	mkdir -p $(SOFTWARE_DIR)
@@ -55,6 +56,7 @@ int8_test:
 	./check_results.sh result.bits out.bits
 
 int16_test:
+	rm -f $(OUTPUT_FILE) out.bits
 
 	@# Compiling Software
 	mkdir -p $(SOFTWARE_DIR)
@@ -80,6 +82,7 @@ int16_test:
 	./check_results.sh result.bits out.bits
 
 int32_test:
+	rm -f $(OUTPUT_FILE) out.bits
 
 	@# Compiling Software
 	mkdir -p $(SOFTWARE_DIR)
@@ -103,6 +106,30 @@ int32_test:
 
 	@# Checking if the test passed
 	./check_results.sh result.bits out.bits
+
+instruction_test:
+	$(VG) --out ./testbench/defines.sv
+	sed 's/VERILOG_DIR/$(VERILOG_DIR)/g' ./testbench/tb_top.f > ./testbench/tb_top_tmp.f
+	$(VCS) $(VCS_FLAGS) -f ./testbench/tb_top_tmp.f -top tb_top
+	rm ./testbench/tb_top_tmp.f
+	rm -rf $(SOFTWARE_DIR)/instructions
+	python3 generate_instruction_tests.py $(SOFTWARE_DIR)/instructions --pe_count $$(awk '$$2 == "PE_COUNT" {print $$3}' ./testbench/defines.sv)
+	@status=0; for directory in $(SOFTWARE_DIR)/instructions/*; do \
+		echo "Running $$directory"; \
+		rm -f $$directory/out.bits $$directory/result.bits; \
+		if $(AS) $$directory/program.asm --out $$directory/inst.bits && \
+		   $(SIM) --pe_count $$(awk '$$2 == "PE_COUNT" {print $$3}' ./testbench/defines.sv) --instruction_bits $$directory/inst.bits --mem0_bits $$directory/mem0.bits --mem1_bits $$directory/mem1.bits --out $$directory/out.bits; then \
+			num_insts=$$(( $$(wc -l < $$directory/program.asm) + 1 )); \
+			if timeout 60 ./simv +INST_COUNT=$$num_insts +INST_FILE=$$directory/inst.bits +MEM0_FILE=$$directory/mem0.bits +MEM1_FILE=$$directory/mem1.bits +TIMEOUT=$(TIMEOUT) +OUTPUT_FILE=$$directory/result.bits; then \
+				./check_results.sh $$directory/result.bits $$directory/out.bits || status=1; \
+			else status=1; fi; \
+		else status=1; fi; \
+	done; exit $$status
+
+test:
+	@status=0; for target in instruction_test int8_test int16_test int32_test; do \
+		$(MAKE) $$target || status=1; \
+	done; exit $$status
 
 debug:
 	dve -vpd vcdplus.vpd -full64
