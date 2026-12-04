@@ -15,9 +15,15 @@ Wire Load Model Mode: top
 
   Startpoint: g_pe[12].u_processing_element/clk_r_REG798_S1
               (rising edge-triggered flip-flop clocked by clk)
-  Endpoint: g_pe[12].u_processing_element/clk_r_REG2897_S1
+  Endpoint: g_pe[12].u_processing_element/clk_r_REG2897_S1                // CRITICAL PATH: never leave pe so it is PE datapath
+                                                                // this shows pe[12] but all pes are identical so 
+                                                                // whichever one shows up as worst is arbitaray, decided by small differences in optimization 
             (rising edge-triggered flip-flop clocked by clk)
-  Path Group: clk
+  Path Group: clk                                               // why is it so long? 
+                                                // bc of carry propogation, comparing/adding 2 n bit numbers means top bit (MSB) ansewr depends on 
+                                                // every bit below it         - delay comes from this carry propogation + scales w/ width
+                                                // get_lane, set_lane, saturate and round_ties_even all work w/ 64 bit widths 
+
   Path Type: max
 
   Des/Clust/Port     Wire Load Model       Library
@@ -42,7 +48,7 @@ Wire Load Model Mode: top
   g_pe[12].u_processing_element/U2382/Z (XOR2_X1)       0.0642     0.6625 f
   g_pe[12].u_processing_element/U2383/ZN (AND2_X1)      0.0465     0.7090 f
   g_pe[12].u_processing_element/U2672/ZN (NAND2_X1)     0.0292     0.7381 r
-  g_pe[12].u_processing_element/U2674/ZN (OAI21_X1)     0.0277     0.7658 f
+  g_pe[12].u_processing_element/U2674/ZN (OAI21_X1)     0.0277     0.7658 f        // OAI21 → AOI21 is a carry chain (like propogation)
   g_pe[12].u_processing_element/U2675/ZN (AOI21_X1)     0.0538     0.8196 r
   g_pe[12].u_processing_element/U2683/ZN (OAI21_X1)     0.0284     0.8480 f
   g_pe[12].u_processing_element/U2687/ZN (AOI21_X1)     0.0426     0.8906 r
@@ -50,7 +56,7 @@ Wire Load Model Mode: top
   g_pe[12].u_processing_element/U2698/ZN (AOI21_X1)     0.0426     0.9616 r
   g_pe[12].u_processing_element/U2705/ZN (OAI21_X1)     0.0284     0.9900 f
   g_pe[12].u_processing_element/U2709/ZN (AOI21_X1)     0.0417     1.0317 r
-  g_pe[12].u_processing_element/U2772/ZN (NAND4_X1)     0.0398     1.0715 f
+  g_pe[12].u_processing_element/U2772/ZN (NAND4_X1)     0.0398     1.0715 f        // NAND4 -> MUX2 = lane or mode selection
   g_pe[12].u_processing_element/U2775/Z (MUX2_X1)       0.0708     1.1423 f
   g_pe[12].u_processing_element/U2778/ZN (NAND2_X1)     0.0360     1.1783 r
   g_pe[12].u_processing_element/U352/ZN (OAI211_X1)     0.0384     1.2167 f
@@ -68,11 +74,12 @@ Wire Load Model Mode: top
   g_pe[12].u_processing_element/U6535/ZN (OR4_X1)       0.1198     1.8796 f
   g_pe[12].u_processing_element/U6536/ZN (NAND2_X1)     0.0321     1.9117 r
   g_pe[12].u_processing_element/U6537/ZN (OAI21_X1)     0.0317     1.9434 f
-  g_pe[12].u_processing_element/clk_r_REG2897_S1/D (DFFR_X1)
-                                                        0.0069     1.9503 f
+  g_pe[12].u_processing_element/clk_r_REG2897_S1/D (DFFR_X1)                        // wire delay on net into flop
+                                                        0.0069     1.9503 f        //r, f mark rising/falling transitions
+                                                                                        // most cells are inverting
   data arrival time                                                1.9503
 
-  clock clk (rise edge)                                 2.0000     2.0000
+  clock clk (rise edge)                                 2.0000     2.0000        // timing met at 2ns = 500MHz
   clock network delay (ideal)                           0.0000     2.0000
   g_pe[12].u_processing_element/clk_r_REG2897_S1/CK (DFFR_X1)
                                                         0.0000     2.0000 r
@@ -82,4 +89,6 @@ Wire Load Model Mode: top
   data required time                                               1.9504
   data arrival time                                               -1.9503
   --------------------------------------------------------------------------
-  slack (MET)                                                      0.0001
+  slack (MET)                                                      0.0001        // meet timing? yes but barely (- slack is timing violate, bigger =
+
+                                                                                // better
