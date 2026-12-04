@@ -57,15 +57,21 @@ module processing_element(
     endfunction
 
     // v / 2**shift, round to nearest, ties to even (w = lane width)
+    // bc shifting right by shift bits = same as ^
+    //plain shift would just chop off low bits so result always rounds down
+    // this error ccumulates over many macs, so here we round to nearest val
+
+    // on exact tie, goes to nearest even neighbor = answers cancel out on avg
+
     function automatic logic signed [63:0] round_ties_even(input logic signed [63:0] v, input int unsigned shift, input int w);
         logic [63:0] mask, half, low_bits;
         logic signed [63:0] rounded;
         if (shift == 0) return v;
-        if (shift >= w) return 64'sd0;
-        mask     = (64'd1 << shift) - 64'd1;
-        half     = 64'd1 << (shift - 1);
-        low_bits = v & mask;
-        rounded  = v >>> shift;
+        if (shift >= w) return 64'sd0;    // assuming that v will fit in w bits
+        mask     = (64'd1 << shift) - 64'd1;    // picking out bits that get shifted away
+        half     = 64'd1 << (shift - 1);    // 0.5 
+        low_bits = v & mask;   
+        rounded  = v >>> shift;  // arithemtic shift not logical, bc v is signed -> will give floor(v / 2^shift) which rouns to −∞ not 0
         if (low_bits > half || (low_bits == half && rounded[0]))
             rounded = rounded + 64'sd1;
         return rounded;
@@ -80,13 +86,14 @@ module processing_element(
     int  num_lanes;  // 4, 2, or 1
     logic mode_ok;
 
+    // get number of lanes corresponding to mode
     always_comb begin
         mode_ok = 1'b1;
         case (pe_inst.mode)
             `MODE_INT8:  lane_w = 8;
             `MODE_INT16: lane_w = 16;
             `MODE_INT32: lane_w = 32;
-            default: begin lane_w = 32; mode_ok = 1'b0; end
+            default: begin lane_w = 32; mode_ok = 1'b0; end    //mode_ok flags invalid modes
         endcase
         num_lanes = IN_W / lane_w;
     end
@@ -98,22 +105,32 @@ module processing_element(
         out_d = out_q;
 
         if (pe_inst_valid && mode_ok) begin
+            // rnd opcode
             if (pe_inst.opcode == `PE_RND_OPCODE) begin
+                // synthesis will unroll
                 for (int i = 0; i < MAX_LANES; i++) begin
                     if (i < num_lanes) begin
+                        // gets lane, sign extended to 2*w = 64
                         acc   = get_lane(acc_q, i, 2 * lane_w);
                         acc_d = set_lane(acc_d, i, 2 * lane_w,
+                                         //rounded divide executed
+                                         // pe_inst.value = shift amount from instruction
+                                         // writes back to lane i of acc_d 
                                          round_ties_even(acc, pe_inst.value, 2 * lane_w));
                     end
                 end
             end else if (pe_inst.opcode == `PE_MAC_OPCODE) begin
                 case (pe_inst.value)
+                    // here, pe_inst defines suboperation of mac opcode (eg. clr, load)
                     `PE_MAC_VALUE: begin
                         for (int i = 0; i < MAX_LANES; i++) begin
                             if (i < num_lanes) begin
+                                // get lane i from vector and matrix
                                 a     = get_lane(vector_input, i, lane_w);
                                 b     = get_lane(matrix_input, i, lane_w);
+                                // running sum, double width
                                 acc   = get_lane(acc_q, i, 2 * lane_w);
+                                    // write 2*w wide val to acc next val
                                 acc_d = set_lane(acc_d, i, 2 * lane_w, acc + a * b);
                             end
                         end
@@ -122,6 +139,7 @@ module processing_element(
                         for (int i = 0; i < MAX_LANES; i++) begin
                             if (i < num_lanes) begin
                                 acc   = get_lane(acc_q, i, 2 * lane_w);
+                                // saturate lane i from acc (ie. clamp at max, min) and write to outpiut register
                                 out_d = set_lane(out_d, i, lane_w, saturate(acc, lane_w));
                             end
                         end
@@ -144,6 +162,7 @@ module processing_element(
         end
     end
 
+    //flops
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             acc_q <= '0;
