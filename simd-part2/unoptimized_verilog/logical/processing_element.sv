@@ -21,35 +21,37 @@ module processing_element(
 );
 
     // START IMPLEMENTATION
-
+    // define constants
     localparam int IN_W  = `PE_INPUT_BITWIDTH;
     localparam int OUT_W = `PE_OUTPUT_BITWIDTH;
     localparam int ACC_W = `PE_ACCUMULATION_BITWIDTH;
     localparam int MAX_LANES = 4;
 
-    // Lane helpers (all lane math done in 64-bit signed)
+    // Lane helpers (all lane math done in 64 bit signed)
 
     // Extract lane idx of width w from vec, sign-extended to 64 bits
     function automatic logic signed [63:0] get_lane(input logic [63:0] vec, input int idx, input int w);
         logic [63:0] tmp;
-        tmp = vec >> (idx * w);
-        tmp = tmp << (64 - w);
-        return $signed(tmp) >>> (64 - w);
+        tmp = vec >> (idx * w);    // moves selected lane (4 bits) to least sig (all the way to right)
+                                    // lanes beneath it fall off but we have to deal w lanes above
+        tmp = tmp << (64 - w);    // this pushes lane to top, lanes above fall off
+        return $signed(tmp) >>> (64 - w);    // sign extend to bring lane back down
+                                        // arithmetic shift fills it w copies of top bit (val preserved bc signed)
     endfunction
 
     // Overwrite lane idx of width w in vec with the low w bits of val
     function automatic logic [63:0] set_lane(input logic [63:0] vec, input int idx, input int w, input logic [63:0] val);
         logic [63:0] mask;
-        mask = (w >= 64) ? {64{1'b1}} : ((64'd1 << w) - 64'd1);
-        return (vec & ~(mask << (idx * w))) | ((val & mask) << (idx * w));
+        mask = (w >= 64) ? {64{1'b1}} : ((64'd1 << w) - 64'd1);    // gets us a mask of 1s at lsb = width of lane
+        return (vec & ~(mask << (idx * w))) /*flipped mask = clear out lane*/ | ((val & mask) << (idx * w));    // keep lane area (&1)
     endfunction
 
     // Clamp v into the signed range of a w-bit number
     function automatic logic signed [63:0] saturate(input logic signed [63:0] v, input int w);
-        logic signed [63:0] max_v, min_v;
-        max_v = (64'sd1 <<< (w - 1)) - 64'sd1;
+        logic signed [63:0] max_v, min_v;    // calc range that a w bit long signed number can hold
+        max_v = (64'sd1 <<< (w - 1)) - 64'sd1;    
         min_v = -(64'sd1 <<< (w - 1));
-        if (v > max_v) return max_v;
+        if (v > max_v) return max_v;        // clamp v (clamped at max, min, between)
         if (v < min_v) return min_v;
         return v;
     endfunction
