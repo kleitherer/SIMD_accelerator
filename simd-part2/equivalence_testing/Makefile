@@ -3,7 +3,7 @@
 # Default Variables
 TB_NAME:=top
 TIMEOUT:=10000000
-VERILOG_DIR=unoptimized_verilog
+VERILOG_DIR=pe_lab
 OUTPUT_FILE=result.bits
 
 # Compiler Defines
@@ -12,6 +12,7 @@ MG=ivd-mg
 AS=ivd-as
 VG=ivd-gv
 SIM=ivd-sim
+PE_COUNT=64
 SW_DIR=software
 
 # VCS Compile Options
@@ -36,22 +37,27 @@ int8_test:
 	mkdir -p $(SOFTWARE_DIR)
 	cd $(SOFTWARE_DIR) && $(MG) 1024 1024 -5 5 --out $(MATRIX) --seed     0
 	cd $(SOFTWARE_DIR) && $(MG) 1024    1 -5 5 --out $(VECTOR) --seed 12345
-	cd $(SOFTWARE_DIR) && $(CC) $(MATRIX) $(VECTOR) INT8 --out_mem0 $(MEM0_CONFIG) --out_mem1 $(MEM1_CONFIG) --out_asm $(ASM_FILE)
+	cd $(SOFTWARE_DIR) && $(CC) --pe_count $(PE_COUNT) $(MATRIX) $(VECTOR) INT8 --out_mem0 $(MEM0_CONFIG) --out_mem1 $(MEM1_CONFIG) --out_asm $(ASM_FILE)
 	cd $(SOFTWARE_DIR) && $(AS) $(ASM_FILE) --out $(INSTRUCTIONS)
 
 	@# Compiling Hardware
-	$(VG) --out ./testbench/defines.sv
+	$(VG) --pe_count $(PE_COUNT) --out ./testbench/defines.sv
 	sed 's/VERILOG_DIR/$(VERILOG_DIR)/g' ./testbench/tb_top.f > ./testbench/tb_top_tmp.f
 	$(VCS) $(VCS_FLAGS) -f ./testbench/tb_top_tmp.f -top tb_top
 	rm ./testbench/tb_top_tmp.f
 
 	@# Running Software Sim
-	$(SIM) --instruction_bits ./$(SOFTWARE_DIR)/$(INSTRUCTIONS) --mem0_bits ./$(SOFTWARE_DIR)/$(MEM0_CONFIG) --mem1_bits ./$(SOFTWARE_DIR)/$(MEM1_CONFIG)
+	$(SIM) --pe_count $(PE_COUNT) --instruction_bits ./$(SOFTWARE_DIR)/$(INSTRUCTIONS) --mem0_bits ./$(SOFTWARE_DIR)/$(MEM0_CONFIG) --mem1_bits ./$(SOFTWARE_DIR)/$(MEM1_CONFIG)
 
 	@# Running Hardware Sim
 	export num_insts=$$( echo $$(( $$(wc -l < ./software/mat_mul.asm) + 1 )) ); \
 	./simv +INST_COUNT=$$num_insts +INST_FILE=./$(SOFTWARE_DIR)/$(INSTRUCTIONS) +MEM0_FILE=./$(SOFTWARE_DIR)/$(MEM0_CONFIG) +MEM1_FILE=./$(SOFTWARE_DIR)/$(MEM1_CONFIG) +TIMEOUT=$(TIMEOUT) +OUTPUT_FILE=$(OUTPUT_FILE)
 
+	@# 64-PE MEM2 dumps are larger (~134MB); wait until both files exist before diffing
+	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
+		if [ -s result.bits ] && [ -s out.bits ]; then break; fi; \
+		sleep 2; \
+	done
 	@# Checking if the test passed
 	./check_results.sh result.bits out.bits
 
@@ -62,22 +68,27 @@ int16_test:
 	mkdir -p $(SOFTWARE_DIR)
 	cd $(SOFTWARE_DIR) && $(MG) 512 512 -5 5 --out $(MATRIX) --seed     0
 	cd $(SOFTWARE_DIR) && $(MG) 512   1 -5 5 --out $(VECTOR) --seed 12345
-	cd $(SOFTWARE_DIR) && $(CC) $(MATRIX) $(VECTOR) INT16 --out_mem0 $(MEM0_CONFIG) --out_mem1 $(MEM1_CONFIG) --out_asm $(ASM_FILE)
+	cd $(SOFTWARE_DIR) && $(CC) --pe_count $(PE_COUNT) $(MATRIX) $(VECTOR) INT16 --out_mem0 $(MEM0_CONFIG) --out_mem1 $(MEM1_CONFIG) --out_asm $(ASM_FILE)
 	cd $(SOFTWARE_DIR) && $(AS) $(ASM_FILE) --out $(INSTRUCTIONS)
 
 	@# Compiling Hardware
-	$(VG) --out ./testbench/defines.sv
+	$(VG) --pe_count $(PE_COUNT) --out ./testbench/defines.sv
 	sed 's/VERILOG_DIR/$(VERILOG_DIR)/g' ./testbench/tb_top.f > ./testbench/tb_top_tmp.f
 	$(VCS) $(VCS_FLAGS) -f ./testbench/tb_top_tmp.f -top tb_top
 	rm ./testbench/tb_top_tmp.f
 
 	@# Running Software Sim
-	$(SIM) --instruction_bits ./$(SOFTWARE_DIR)/$(INSTRUCTIONS) --mem0_bits ./$(SOFTWARE_DIR)/$(MEM0_CONFIG) --mem1_bits ./$(SOFTWARE_DIR)/$(MEM1_CONFIG)
+	$(SIM) --pe_count $(PE_COUNT) --instruction_bits ./$(SOFTWARE_DIR)/$(INSTRUCTIONS) --mem0_bits ./$(SOFTWARE_DIR)/$(MEM0_CONFIG) --mem1_bits ./$(SOFTWARE_DIR)/$(MEM1_CONFIG)
 
 	@# Running Hardware Sim
 	export num_insts=$$( echo $$(( $$(wc -l < ./software/mat_mul.asm) + 1 )) ); \
 	./simv +INST_COUNT=$$num_insts +INST_FILE=./$(SOFTWARE_DIR)/$(INSTRUCTIONS) +MEM0_FILE=./$(SOFTWARE_DIR)/$(MEM0_CONFIG) +MEM1_FILE=./$(SOFTWARE_DIR)/$(MEM1_CONFIG) +TIMEOUT=$(TIMEOUT) +OUTPUT_FILE=$(OUTPUT_FILE)
 
+	@# 64-PE MEM2 dumps are larger (~134MB); wait until both files exist before diffing
+	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
+		if [ -s result.bits ] && [ -s out.bits ]; then break; fi; \
+		sleep 2; \
+	done
 	@# Checking if the test passed
 	./check_results.sh result.bits out.bits
 
@@ -88,27 +99,32 @@ int32_test:
 	mkdir -p $(SOFTWARE_DIR)
 	cd $(SOFTWARE_DIR) && $(MG) 256 256 -5 5 --out $(MATRIX) --seed     0
 	cd $(SOFTWARE_DIR) && $(MG) 256   1 -5 5 --out $(VECTOR) --seed 12345
-	cd $(SOFTWARE_DIR) && $(CC) $(MATRIX) $(VECTOR) INT32 --out_mem0 $(MEM0_CONFIG) --out_mem1 $(MEM1_CONFIG) --out_asm $(ASM_FILE)
+	cd $(SOFTWARE_DIR) && $(CC) --pe_count $(PE_COUNT) $(MATRIX) $(VECTOR) INT32 --out_mem0 $(MEM0_CONFIG) --out_mem1 $(MEM1_CONFIG) --out_asm $(ASM_FILE)
 	cd $(SOFTWARE_DIR) && $(AS) $(ASM_FILE) --out $(INSTRUCTIONS)
 
 	@# Compiling Hardware
-	$(VG) --out ./testbench/defines.sv
+	$(VG) --pe_count $(PE_COUNT) --out ./testbench/defines.sv
 	sed 's/VERILOG_DIR/$(VERILOG_DIR)/g' ./testbench/tb_top.f > ./testbench/tb_top_tmp.f
 	$(VCS) $(VCS_FLAGS) -f ./testbench/tb_top_tmp.f -top tb_top
 	rm ./testbench/tb_top_tmp.f
 
 	@# Running Software Sim
-	$(SIM) --instruction_bits ./$(SOFTWARE_DIR)/$(INSTRUCTIONS) --mem0_bits ./$(SOFTWARE_DIR)/$(MEM0_CONFIG) --mem1_bits ./$(SOFTWARE_DIR)/$(MEM1_CONFIG)
+	$(SIM) --pe_count $(PE_COUNT) --instruction_bits ./$(SOFTWARE_DIR)/$(INSTRUCTIONS) --mem0_bits ./$(SOFTWARE_DIR)/$(MEM0_CONFIG) --mem1_bits ./$(SOFTWARE_DIR)/$(MEM1_CONFIG)
 
 	@# Running Hardware Sim
 	export num_insts=$$( echo $$(( $$(wc -l < ./software/mat_mul.asm) + 1 )) ); \
 	./simv +INST_COUNT=$$num_insts +INST_FILE=./$(SOFTWARE_DIR)/$(INSTRUCTIONS) +MEM0_FILE=./$(SOFTWARE_DIR)/$(MEM0_CONFIG) +MEM1_FILE=./$(SOFTWARE_DIR)/$(MEM1_CONFIG) +TIMEOUT=$(TIMEOUT) +OUTPUT_FILE=$(OUTPUT_FILE)
 
+	@# 64-PE MEM2 dumps are larger (~134MB); wait until both files exist before diffing
+	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
+		if [ -s result.bits ] && [ -s out.bits ]; then break; fi; \
+		sleep 2; \
+	done
 	@# Checking if the test passed
 	./check_results.sh result.bits out.bits
 
 instruction_test:
-	$(VG) --out ./testbench/defines.sv
+	$(VG) --pe_count $(PE_COUNT) --out ./testbench/defines.sv
 	sed 's/VERILOG_DIR/$(VERILOG_DIR)/g' ./testbench/tb_top.f > ./testbench/tb_top_tmp.f
 	$(VCS) $(VCS_FLAGS) -f ./testbench/tb_top_tmp.f -top tb_top
 	rm ./testbench/tb_top_tmp.f

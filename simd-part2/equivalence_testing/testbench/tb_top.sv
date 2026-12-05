@@ -128,7 +128,9 @@ module tb_top;
     logic simulation_complete;
     assign simulation_complete = (dut.u_instruction_memory.program_counter == instruction_count) && ~dut.pe_inst_valid && ~dut.buf_inst_valid;
     always @(posedge simulation_complete) begin
-        #(`CLK_PERIOD)
+        // Drain PE pipeline + delayed WRITE path before dumping MEM2.
+        // Harmless for single-cycle PEs; required for deeper PE pipelines.
+        repeat (8) #(`CLK_PERIOD);
         $display("[%0t] %m: Computation Complete, Dumping Output For Comparision and Ending Simulation.", $time);
         $display("[%0t] %m: Computation took %0d clock cycles.", $time, ($time / `CLK_PERIOD));
         `MEM2.dumpmem(output_file_name);
