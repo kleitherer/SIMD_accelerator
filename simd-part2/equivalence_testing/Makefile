@@ -12,7 +12,7 @@ MG=ivd-mg
 AS=ivd-as
 VG=ivd-gv
 SIM=ivd-sim
-PE_COUNT=64
+PE_COUNT=32
 SW_DIR=software
 
 # VCS Compile Options
@@ -53,7 +53,7 @@ int8_test:
 	export num_insts=$$( echo $$(( $$(wc -l < ./software/mat_mul.asm) + 1 )) ); \
 	./simv +INST_COUNT=$$num_insts +INST_FILE=./$(SOFTWARE_DIR)/$(INSTRUCTIONS) +MEM0_FILE=./$(SOFTWARE_DIR)/$(MEM0_CONFIG) +MEM1_FILE=./$(SOFTWARE_DIR)/$(MEM1_CONFIG) +TIMEOUT=$(TIMEOUT) +OUTPUT_FILE=$(OUTPUT_FILE)
 
-	@# 64-PE MEM2 dumps are larger (~134MB); wait until both files exist before diffing
+	@# 32-PE MEM2 dumps are ~67MB; wait until both files exist before diffing
 	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
 		if [ -s result.bits ] && [ -s out.bits ]; then break; fi; \
 		sleep 2; \
@@ -84,7 +84,7 @@ int16_test:
 	export num_insts=$$( echo $$(( $$(wc -l < ./software/mat_mul.asm) + 1 )) ); \
 	./simv +INST_COUNT=$$num_insts +INST_FILE=./$(SOFTWARE_DIR)/$(INSTRUCTIONS) +MEM0_FILE=./$(SOFTWARE_DIR)/$(MEM0_CONFIG) +MEM1_FILE=./$(SOFTWARE_DIR)/$(MEM1_CONFIG) +TIMEOUT=$(TIMEOUT) +OUTPUT_FILE=$(OUTPUT_FILE)
 
-	@# 64-PE MEM2 dumps are larger (~134MB); wait until both files exist before diffing
+	@# 32-PE MEM2 dumps are ~67MB; wait until both files exist before diffing
 	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
 		if [ -s result.bits ] && [ -s out.bits ]; then break; fi; \
 		sleep 2; \
@@ -115,7 +115,7 @@ int32_test:
 	export num_insts=$$( echo $$(( $$(wc -l < ./software/mat_mul.asm) + 1 )) ); \
 	./simv +INST_COUNT=$$num_insts +INST_FILE=./$(SOFTWARE_DIR)/$(INSTRUCTIONS) +MEM0_FILE=./$(SOFTWARE_DIR)/$(MEM0_CONFIG) +MEM1_FILE=./$(SOFTWARE_DIR)/$(MEM1_CONFIG) +TIMEOUT=$(TIMEOUT) +OUTPUT_FILE=$(OUTPUT_FILE)
 
-	@# 64-PE MEM2 dumps are larger (~134MB); wait until both files exist before diffing
+	@# 32-PE MEM2 dumps are ~67MB; wait until both files exist before diffing
 	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
 		if [ -s result.bits ] && [ -s out.bits ]; then break; fi; \
 		sleep 2; \
